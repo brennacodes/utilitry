@@ -1,0 +1,5 @@
+.claude/local/*
+.claude/settings.local.json
+plugins/*/.claude/settings.local.json
+plugins/*/.claude/local/
+.DS_Store

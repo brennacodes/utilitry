@@ -1,0 +1,53 @@
+{
+  "description": "permitcrab: declarative permission resolution, dangerous-command safety net, and human-prompt notifications.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/scripts/ensure-installed.sh",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/scripts/auto-deny-dangerous.sh",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "matcher": "Bash|Read|Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$HOME/.permitcrab/resolve-permissions.sh auto ${CLAUDE_SKILL_DIR:-}",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "_comment": "Fires only when PermissionRequest hooks did not auto-resolve, meaning a human needs to respond. Sending the notification here (not in PermissionRequest) avoids noise from auto-approved/denied requests.",
+        "matcher": "permission_prompt",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$HOME/.permitcrab/permission-notification.sh",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

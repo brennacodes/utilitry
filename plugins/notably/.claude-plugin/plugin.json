@@ -1,0 +1,9 @@
+{
+  "name": "notably",
+  "version": "0.1.0",
+  "description": "Capture and act on todos, reminders, and notes. Storage at ~/.notably/ as markdown files with YAML frontmatter. Reminders fire via SessionStart surfacing, scheduled remote agents, or macOS notifications. Slash-only invocation, no model auto-triggering.",
+  "author": {
+    "name": "Brenna Stuart"
+  },
+  "keywords": ["todos", "reminders", "notes", "capture", "productivity"]
+}

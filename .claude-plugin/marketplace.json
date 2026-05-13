@@ -1,0 +1,20 @@
+{
+  "name": "utilitry",
+  "description": "A marketplace of utility plugins for Claude Code.",
+  "version": "0.1.0",
+  "owner": {
+    "name": "Brenna Stuart"
+  },
+  "plugins": [
+    {
+      "name": "permitcrab",
+      "source": "./plugins/permitcrab",
+      "description": "Whitelist-based permission system for Claude Code skills. Declare what a skill is allowed to do in its SKILL.md frontmatter; anything not whitelisted falls through to the normal permission flow. Includes a dangerous-command safety net and desktop notifications when human input is needed."
+    },
+    {
+      "name": "notably",
+      "source": "./plugins/notably",
+      "description": "Capture and act on todos, reminders, and notes. Items live as markdown files with YAML frontmatter under ~/.notably/. Reminders can fire via SessionStart surfacing, scheduled remote agents, or local macOS notifications. Slash-only, no model auto-triggering."
+    }
+  ]
+}

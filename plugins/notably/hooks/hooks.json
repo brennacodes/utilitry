@@ -1,0 +1,16 @@
+{
+  "description": "notably: surface active reminders and open todos at session start.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/sessionstart.sh",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

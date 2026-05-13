@@ -1,0 +1,10 @@
+{
+  "name": "permitcrab",
+  "version": "0.1.0",
+  "description": "Whitelist-based permission system for Claude Code skills. Declare what a skill is allowed to do in its SKILL.md frontmatter; anything not whitelisted falls through to the normal Claude Code permission flow. Includes a dangerous-command safety net and desktop notifications when human input is needed.",
+  "author": {
+    "name": "Brenna Stuart"
+  },
+  "repository": "https://github.com/brennacodes/utilitry",
+  "keywords": ["permissions", "skills", "security", "whitelist", "allowlist", "auto-approve", "hooks", "claude-code"]
+}
