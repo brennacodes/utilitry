@@ -69,7 +69,7 @@ These are floor protections. Anything that gets past them still has to match a d
 
 permitcrab's `PreToolUse` hook auto-denies a fixed list of dangerous Bash commands -- destructive `rm`, disk wipes, fork bombs, `chmod -R 777 /`, force-pushing to main/master, `DROP DATABASE`, `curl | bash`, etc. This fires regardless of any skill's whitelist. Denied attempts are logged to `~/.permitcrab/security.log` for review.
 
-The full pattern list lives in `scripts/auto-deny-dangerous.sh`.
+The full pattern list lives in `scripts/auto-deny-dangerous.js`.
 
 ### Desktop notifications
 
@@ -111,6 +111,10 @@ Run the uninstall skill:
 
 That removes everything from `~/.permitcrab/` except `security.log`. The plugin itself remains installed; remove it via your plugin manager. The plugin's SessionStart hook will reinstall on the next session if the plugin is still installed.
 
+## Requirements
+
+- Node.js 18 or newer (Claude Code already requires Node, so this is implicit on any machine running the plugin). No other runtime dependencies; `js-yaml` is vendored under `scripts/lib/`.
+
 ## Files
 
 ```
@@ -118,28 +122,39 @@ permitcrab/
 ├── .claude-plugin/plugin.json
 ├── README.md
 ├── VERSION
-├── hooks/hooks.json            # Plugin-level hooks (SessionStart, PreToolUse, PermissionRequest, Notification)
+├── hooks/hooks.json                  # Plugin-level hooks (SessionStart, PreToolUse, PermissionRequest, Notification)
 ├── scripts/
-│   ├── resolve-permissions.sh  # The engine; reads SKILL.md permissions blocks
-│   ├── auto-deny-dangerous.sh  # Dangerous-command safety net
-│   ├── permission-notification.sh
-│   ├── install.sh              # Copies scripts to ~/.permitcrab/
-│   ├── uninstall.sh            # Removes scripts from ~/.permitcrab/
-│   └── ensure-installed.sh     # SessionStart helper; runs install on drift
+│   ├── resolve-permissions.js        # The engine; reads SKILL.md permissions blocks
+│   ├── auto-deny-dangerous.js        # Dangerous-command safety net
+│   ├── permission-notification.js
+│   ├── install.sh                    # Copies scripts and lib/ to ~/.permitcrab/
+│   ├── uninstall.sh                  # Removes scripts and lib/ from ~/.permitcrab/
+│   ├── ensure-installed.sh           # SessionStart helper; runs install on drift
+│   └── lib/
+│       ├── js-yaml.js                # Vendored YAML parser
+│       ├── permissions.js            # Shared YAML/glob/safety logic
+│       ├── io.js                     # stdin parsing, hook response, log writer
+│       └── README.md
 ├── skills/
 │   ├── install/SKILL.md
 │   ├── uninstall/SKILL.md
 │   ├── setup/SKILL.md
+│   ├── setup-test/SKILL.md
 │   ├── audit/SKILL.md
 │   └── doctor/SKILL.md
 ├── references/
-│   ├── design.md               # Architecture and rationale
+│   ├── design.md                     # Architecture and rationale
 │   └── permission-anti-patterns.md
-└── tests/                      # Bash tests for the scripts
+└── tests/                            # Bash and Node tests for the scripts
     ├── run_all.sh
     ├── test_install.sh
     ├── test_resolve_permissions.sh
-    └── test_auto_deny_dangerous.sh
+    ├── test_auto_deny_dangerous.sh
+    ├── test_permission_notification.sh
+    ├── test_setup_test_scripts.sh
+    ├── test_validate_frontmatter.sh
+    ├── test_lib_permissions.js
+    └── lib/                          # Small JS helpers used by the bash tests
 ```
 
 ## Origin

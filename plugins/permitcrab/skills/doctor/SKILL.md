@@ -11,39 +11,53 @@ Read-only health check for permitcrab. Reports issues; does not fix them. To rep
 
 ## Checks
 
-### 1. Scripts present at ~/.permitcrab/
+### 1. Node runtime present
+
+Run `node --version` and verify it exits zero and reports v18 or newer. If node is missing or older than 18, report it and flag the install as broken; permitcrab's runtime entrypoints will fail to load.
+
+### 2. Scripts present at ~/.permitcrab/
 
 Verify each of the following exists, is a regular file, and is executable:
 
-- `~/.permitcrab/resolve-permissions.sh`
-- `~/.permitcrab/auto-deny-dangerous.sh`
-- `~/.permitcrab/permission-notification.sh`
+- `~/.permitcrab/resolve-permissions.js`
+- `~/.permitcrab/auto-deny-dangerous.js`
+- `~/.permitcrab/permission-notification.js`
 - `~/.permitcrab/VERSION`
+
+Verify the shared modules are present (regular files, executable bit not required since they are required as modules):
+
+- `~/.permitcrab/lib/js-yaml.js`
+- `~/.permitcrab/lib/permissions.js`
+- `~/.permitcrab/lib/io.js`
 
 Missing or non-executable: report and suggest `permitcrab:install`.
 
-### 2. Version match
+### 3. Version match
 
 Read `~/.permitcrab/VERSION` and `${CLAUDE_PLUGIN_ROOT}/VERSION`. If they differ, report version drift and suggest `permitcrab:install`. permitcrab's own SessionStart hook auto-repairs this on the next session start, but doctor should still surface it so the user knows.
 
-### 3. Hook wiring in this plugin's hooks.json
+### 4. Hook wiring in this plugin's hooks.json
 
 Verify `${CLAUDE_PLUGIN_ROOT}/hooks/hooks.json` contains:
 
 - A `SessionStart` hook pointing to `ensure-installed.sh`
-- A `PreToolUse:Bash` hook pointing to `auto-deny-dangerous.sh`
-- A `PermissionRequest:Bash|Read|Write|Edit` hook pointing to `~/.permitcrab/resolve-permissions.sh`
-- A `Notification:permission_prompt` hook pointing to `~/.permitcrab/permission-notification.sh`
+- A `PreToolUse:Bash` hook pointing to `auto-deny-dangerous.js`
+- A `PermissionRequest:Bash|Read|Write|Edit` hook pointing to `~/.permitcrab/resolve-permissions.js`
+- A `Notification:permission_prompt` hook pointing to `~/.permitcrab/permission-notification.js`
 
 Any missing or pointing elsewhere: report and explain how to fix (usually a re-clone or marketplace re-install).
 
-### 4. Other plugins reference the right path
+### 5. Other plugins reference the right path
 
-Use `Grep` (with `output_mode: files_with_matches`) to find `resolve-permissions.sh` references in any `hooks.json` or `SKILL.md` outside permitcrab itself. For each hit, only `Read` the matching line range, not the whole file. The old per-plugin pattern uses `${CLAUDE_PLUGIN_ROOT}/scripts/resolve-permissions.sh`; those plugins should reference `$HOME/.permitcrab/resolve-permissions.sh` instead, OR remove their local hook entirely and rely on permitcrab's global hook.
+Use `Grep` (with `output_mode: files_with_matches`) to find `resolve-permissions` references in any `hooks.json` or `SKILL.md` outside permitcrab itself. For each hit, only `Read` the matching line range, not the whole file. The old per-plugin pattern uses `${CLAUDE_PLUGIN_ROOT}/scripts/resolve-permissions.*`; those plugins should reference `$HOME/.permitcrab/resolve-permissions.js` instead, OR remove their local hook entirely and rely on permitcrab's global hook.
 
 Report each instance found, with the file path. If more than 20 hits, summarize counts and list the first 20 only.
 
-### 5. SKILL.md sanity
+### 6. Recent ERROR lines in security.log
+
+If `~/.permitcrab/security.log` exists, scan its tail for lines beginning with `ERROR ` (these are emitted when a hook entrypoint's top-level catch fires, e.g. on a missing module or syntax error). Surface up to the last 10 such lines. Each line indicates a quietly broken hook that fell through instead of blocking the user.
+
+### 7. SKILL.md sanity
 
 Use `Grep` to find SKILL.md files containing a `permissions:` block (pattern `^permissions:`, `output_mode: files_with_matches`). For each hit:
 

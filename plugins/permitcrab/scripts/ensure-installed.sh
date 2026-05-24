@@ -9,9 +9,12 @@ PLUGIN_ROOT="${CLAUDE_PLUGIN_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
 DEST="$HOME/.permitcrab"
 
 needs_install() {
-  [[ ! -f "$DEST/resolve-permissions.sh" ]] && return 0
-  [[ ! -f "$DEST/auto-deny-dangerous.sh" ]] && return 0
-  [[ ! -f "$DEST/permission-notification.sh" ]] && return 0
+  [[ ! -f "$DEST/resolve-permissions.js" ]] && return 0
+  [[ ! -f "$DEST/auto-deny-dangerous.js" ]] && return 0
+  [[ ! -f "$DEST/permission-notification.js" ]] && return 0
+  [[ ! -f "$DEST/lib/js-yaml.js" ]] && return 0
+  [[ ! -f "$DEST/lib/permissions.js" ]] && return 0
+  [[ ! -f "$DEST/lib/io.js" ]] && return 0
   [[ ! -f "$DEST/VERSION" ]] && return 0
 
   local installed_version plugin_version

@@ -12,9 +12,9 @@ if [[ ! -d "$DEST" ]]; then
 fi
 
 SCRIPTS=(
-  resolve-permissions.sh
-  auto-deny-dangerous.sh
-  permission-notification.sh
+  resolve-permissions.js
+  auto-deny-dangerous.js
+  permission-notification.js
   uninstall.sh
   VERSION
 )
@@ -24,6 +24,8 @@ for f in "${SCRIPTS[@]}"; do
     rm -f "$DEST/$f"
   fi
 done
+
+rm -rf "$DEST/lib"
 
 # Remove the directory only if empty; preserve security.log if present.
 rmdir "$DEST" 2>/dev/null || true

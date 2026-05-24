@@ -5,7 +5,7 @@ allowed-tools:
   - "Bash"
 permissions:
   bash:
-    - "^bash [^[:space:]]+/permitcrab/scripts/uninstall\\.sh$"
+    - "^bash \\S+/permitcrab/scripts/uninstall\\.sh$"
 ---
 
 # permitcrab:uninstall
@@ -14,10 +14,11 @@ Removes permitcrab's installed runtime scripts from `~/.permitcrab/`. Does not u
 
 ## What gets removed
 
-- `~/.permitcrab/resolve-permissions.sh`
-- `~/.permitcrab/auto-deny-dangerous.sh`
-- `~/.permitcrab/permission-notification.sh`
+- `~/.permitcrab/resolve-permissions.js`
+- `~/.permitcrab/auto-deny-dangerous.js`
+- `~/.permitcrab/permission-notification.js`
 - `~/.permitcrab/uninstall.sh`
+- `~/.permitcrab/lib/`
 - `~/.permitcrab/VERSION`
 - `~/.permitcrab/` itself, only if empty after the above are removed
 

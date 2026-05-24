@@ -11,14 +11,19 @@ PLUGIN_ROOT="${CLAUDE_PLUGIN_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
 DEST="$HOME/.permitcrab"
 
 SCRIPTS=(
-  resolve-permissions.sh
-  auto-deny-dangerous.sh
-  permission-notification.sh
+  resolve-permissions.js
+  auto-deny-dangerous.js
+  permission-notification.js
   uninstall.sh
 )
 
 if [[ ! -d "$PLUGIN_ROOT/scripts" ]]; then
   echo "permitcrab install: source scripts directory not found at $PLUGIN_ROOT/scripts" >&2
+  exit 1
+fi
+
+if [[ ! -d "$PLUGIN_ROOT/scripts/lib" ]]; then
+  echo "permitcrab install: source lib directory not found at $PLUGIN_ROOT/scripts/lib" >&2
   exit 1
 fi
 
@@ -28,6 +33,25 @@ if [[ ! -f "$PLUGIN_ROOT/VERSION" ]]; then
 fi
 
 mkdir -p "$DEST"
+
+# Remove stale .sh entrypoints left behind by pre-0.2.0 installs. Idempotent.
+rm -f \
+  "$DEST/resolve-permissions.sh" \
+  "$DEST/auto-deny-dangerous.sh" \
+  "$DEST/permission-notification.sh" \
+  "$DEST/uninstall.sh"
+
+# Copy lib first so a partial install never has scripts without their modules.
+rm -rf "$DEST/lib"
+mkdir -p "$DEST/lib"
+cp -R "$PLUGIN_ROOT/scripts/lib/." "$DEST/lib/"
+
+for lib_file in js-yaml.js permissions.js io.js; do
+  if [[ ! -f "$DEST/lib/$lib_file" ]]; then
+    echo "permitcrab install: lib file missing after copy: $lib_file" >&2
+    exit 1
+  fi
+done
 
 for script in "${SCRIPTS[@]}"; do
   src="$PLUGIN_ROOT/scripts/$script"

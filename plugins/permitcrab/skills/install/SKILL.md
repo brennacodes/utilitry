@@ -5,7 +5,7 @@ allowed-tools:
   - "Bash"
 permissions:
   bash:
-    - "^bash [^[:space:]]+/permitcrab/scripts/install\\.sh$"
+    - "^bash \\S+/permitcrab/scripts/install\\.sh$"
 ---
 
 # permitcrab:install
@@ -16,9 +16,10 @@ Installs permitcrab's runtime scripts to `~/.permitcrab/` so other plugins (and 
 
 `~/.permitcrab/` contains:
 
-- `resolve-permissions.sh` -- the engine
-- `auto-deny-dangerous.sh` -- dangerous-command safety net
-- `permission-notification.sh` -- desktop notification on human prompts
+- `resolve-permissions.js` -- the engine
+- `auto-deny-dangerous.js` -- dangerous-command safety net
+- `permission-notification.js` -- desktop notification on human prompts
+- `lib/` -- shared Node modules (`js-yaml.js`, `permissions.js`, `io.js`)
 - `VERSION` -- version pin used by `permitcrab:doctor`
 
 A `security.log` may also be present once the deny script blocks anything. Leave it alone; it's not managed by install/uninstall.

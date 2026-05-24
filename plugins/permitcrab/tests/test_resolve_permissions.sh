@@ -1,12 +1,13 @@
 #!/bin/bash
-# Tests for resolve-permissions.sh.
+# Tests for resolve-permissions.js.
 # Run from the plugin root: bash tests/test_resolve_permissions.sh
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PLUGIN_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-RESOLVER="$PLUGIN_ROOT/scripts/resolve-permissions.sh"
+RESOLVER="$PLUGIN_ROOT/scripts/resolve-permissions.js"
+HELPERS="$SCRIPT_DIR/lib"
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
@@ -34,28 +35,19 @@ write_skill() {
 }
 
 bash_request() {
-  local cmd="$1"
-  jq -n --arg c "$cmd" '{tool_name: "Bash", tool_input: {command: $c}}'
+  node "$HELPERS/make-request.js" bash "$1"
 }
 
 read_request() {
-  local path="$1"
-  jq -n --arg p "$path" '{tool_name: "Read", tool_input: {file_path: $p}}'
+  node "$HELPERS/make-request.js" read "$1"
 }
 
 write_request() {
-  local path="$1"
-  jq -n --arg p "$path" '{tool_name: "Write", tool_input: {file_path: $p}}'
+  node "$HELPERS/make-request.js" write "$1"
 }
 
 decision_of() {
-  local input
-  input=$(cat)
-  if [[ -z "$input" ]]; then
-    echo "passthrough"
-    return 0
-  fi
-  echo "$input" | jq -r '.hookSpecificOutput.decision.behavior // "passthrough"' 2>/dev/null || echo "passthrough"
+  node "$HELPERS/get-decision.js"
 }
 
 test_approves_matching_bash_pattern() {
@@ -68,7 +60,7 @@ permissions:
 ---
 body'
   local out
-  out=$(bash_request "git status" | bash "$RESOLVER" bash "$skill")
+  out=$(bash_request "git status" | "$RESOLVER" bash "$skill")
   [[ "$(echo "$out" | decision_of)" == "allow" ]]
 }
 
@@ -82,7 +74,7 @@ permissions:
 ---
 body'
   local out
-  out=$(bash_request "git push" | bash "$RESOLVER" bash "$skill")
+  out=$(bash_request "git push" | "$RESOLVER" bash "$skill")
   [[ "$(echo "$out" | decision_of)" == "passthrough" ]]
 }
 
@@ -96,7 +88,7 @@ permissions:
 ---
 body'
   local out
-  out=$(bash_request "git status; rm -rf /" | bash "$RESOLVER" bash "$skill")
+  out=$(bash_request "git status; rm -rf /" | "$RESOLVER" bash "$skill")
   [[ "$(echo "$out" | decision_of)" == "deny" ]]
 }
 
@@ -110,7 +102,7 @@ permissions:
 ---
 body'
   local out
-  out=$(bash_request "find . -name foo -exec rm {} \\;" | bash "$RESOLVER" bash "$skill")
+  out=$(bash_request "find . -name foo -exec rm {} \\;" | "$RESOLVER" bash "$skill")
   [[ "$(echo "$out" | decision_of)" == "deny" ]]
 }
 
@@ -124,13 +116,13 @@ permissions:
 ---
 body'
   local out
-  out=$(bash_request "git status" | bash "$RESOLVER" bash "$skill")
+  out=$(bash_request "git status" | "$RESOLVER" bash "$skill")
   [[ "$(echo "$out" | decision_of)" == "passthrough" ]]
 }
 
 test_falls_through_without_skill_dir() {
   local out
-  out=$(bash_request "git status" | bash "$RESOLVER" bash "")
+  out=$(bash_request "git status" | "$RESOLVER" bash "")
   [[ "$(echo "$out" | decision_of)" == "passthrough" ]]
 }
 
@@ -138,7 +130,7 @@ test_falls_through_when_skill_md_missing() {
   local skill="$TMP/skill6"
   mkdir -p "$skill"
   local out
-  out=$(bash_request "git status" | bash "$RESOLVER" bash "$skill")
+  out=$(bash_request "git status" | "$RESOLVER" bash "$skill")
   [[ "$(echo "$out" | decision_of)" == "passthrough" ]]
 }
 
@@ -149,7 +141,7 @@ name: test
 ---
 body'
   local out
-  out=$(bash_request "git status" | bash "$RESOLVER" bash "$skill")
+  out=$(bash_request "git status" | "$RESOLVER" bash "$skill")
   [[ "$(echo "$out" | decision_of)" == "passthrough" ]]
 }
 
@@ -163,7 +155,7 @@ permissions:
 ---
 body'
   local out
-  out=$(bash_request "git status" | bash "$RESOLVER" auto "$skill")
+  out=$(bash_request "git status" | "$RESOLVER" auto "$skill")
   [[ "$(echo "$out" | decision_of)" == "allow" ]]
 }
 
@@ -178,7 +170,7 @@ permissions:
 ---
 body'
   local out
-  out=$(read_request "$TMP/notes.md" | bash "$RESOLVER" read "$skill")
+  out=$(read_request "$TMP/notes.md" | "$RESOLVER" read "$skill")
   [[ "$(echo "$out" | decision_of)" == "allow" ]]
 }
 
@@ -193,7 +185,7 @@ permissions:
 ---
 body'
   local out
-  out=$(read_request "$TMP/notes.md" | bash "$RESOLVER" read "$skill")
+  out=$(read_request "$TMP/notes.md" | "$RESOLVER" read "$skill")
   [[ "$(echo "$out" | decision_of)" == "passthrough" ]]
 }
 
@@ -208,7 +200,7 @@ permissions:
 ---
 body'
   local out
-  out=$(write_request "$TMP/notes.md" | bash "$RESOLVER" write "$skill")
+  out=$(write_request "$TMP/notes.md" | "$RESOLVER" write "$skill")
   [[ "$(echo "$out" | decision_of)" == "allow" ]]
 }
 
@@ -223,7 +215,7 @@ permissions:
 ---
 body'
   local out
-  out=$(read_request "$TMP/bad;rm.md" | bash "$RESOLVER" read "$skill")
+  out=$(read_request "$TMP/bad;rm.md" | "$RESOLVER" read "$skill")
   [[ "$(echo "$out" | decision_of)" == "deny" ]]
 }
 
@@ -239,7 +231,9 @@ body'
   local debug_dir="$TMP/debug-project"
   mkdir -p "$debug_dir"
   rm -f "$debug_dir/.claude/local/permitcrab-debug.log"
-  PERMITCRAB_DEBUG=1 CLAUDE_PROJECT_DIR="$debug_dir" bash_request "git status" | PERMITCRAB_DEBUG=1 CLAUDE_PROJECT_DIR="$debug_dir" bash "$RESOLVER" bash "$skill" >/dev/null
+  local req
+  req=$(bash_request "git status")
+  echo "$req" | PERMITCRAB_DEBUG=1 CLAUDE_PROJECT_DIR="$debug_dir" "$RESOLVER" bash "$skill" >/dev/null
   [[ -f "$debug_dir/.claude/local/permitcrab-debug.log" ]] && grep -q "bash request" "$debug_dir/.claude/local/permitcrab-debug.log"
 }
 
@@ -255,8 +249,81 @@ body'
   local debug_dir="$TMP/debug-off"
   mkdir -p "$debug_dir"
   rm -rf "$debug_dir/.claude"
-  bash_request "git status" | bash "$RESOLVER" bash "$skill" >/dev/null
+  bash_request "git status" | "$RESOLVER" bash "$skill" >/dev/null
   [[ ! -f "$debug_dir/.claude/local/permitcrab-debug.log" ]]
+}
+
+test_canonicalizes_non_existent_path() {
+  local skill="$TMP/skill15"
+  write_skill "$skill" '---
+name: test
+permissions:
+  paths:
+    - pattern: "*.md"
+      access: read
+---
+body'
+  local missing="$TMP/does-not-exist-$$.md"
+  rm -f "$missing"
+  local out
+  out=$(read_request "$missing" | "$RESOLVER" read "$skill")
+  [[ "$(echo "$out" | decision_of)" == "allow" ]]
+}
+
+test_canonicalizes_through_symlink() {
+  local skill="$TMP/skill16"
+  write_skill "$skill" '---
+name: test
+permissions:
+  paths:
+    - pattern: "*.md"
+      access: read
+---
+body'
+  local real_dir="$TMP/real-dir"
+  local link_dir="$TMP/link-dir"
+  mkdir -p "$real_dir"
+  rm -f "$link_dir"
+  ln -s "$real_dir" "$link_dir"
+  local file="$real_dir/inside.md"
+  echo "x" > "$file"
+  local out
+  out=$(read_request "$link_dir/inside.md" | "$RESOLVER" read "$skill")
+  [[ "$(echo "$out" | decision_of)" == "allow" ]]
+}
+
+test_posix_bracket_pattern_silently_mismatches() {
+  # Locks in current JS-regex behavior: POSIX bracket expressions like
+  # [^[:space:]] do NOT match non-whitespace under ECMA regex, so a pattern
+  # using them will fall through on a real path. Documents the hazard so
+  # future regressions surface here.
+  local skill="$TMP/skill17"
+  write_skill "$skill" '---
+name: test
+permissions:
+  bash:
+    - "^bash [^[:space:]]+/permitcrab/scripts/install\\.sh$"
+---
+body'
+  local out
+  out=$(bash_request "bash /home/user/permitcrab/scripts/install.sh" | "$RESOLVER" bash "$skill")
+  [[ "$(echo "$out" | decision_of)" == "passthrough" ]]
+}
+
+test_S_shorthand_pattern_matches() {
+  # Counterpart to the POSIX test: \S+ is the correct JS-regex shorthand for
+  # non-whitespace and DOES match a real path.
+  local skill="$TMP/skill18"
+  write_skill "$skill" '---
+name: test
+permissions:
+  bash:
+    - "^bash \\S+/permitcrab/scripts/install\\.sh$"
+---
+body'
+  local out
+  out=$(bash_request "bash /home/user/permitcrab/scripts/install.sh" | "$RESOLVER" bash "$skill")
+  [[ "$(echo "$out" | decision_of)" == "allow" ]]
 }
 
 echo "test_resolve_permissions.sh"
@@ -275,6 +342,10 @@ run_test "approves write when access=both" test_approves_write_with_both_access
 run_test "denies path with shell operators" test_denies_path_with_shell_operators
 run_test "writes debug log when PERMITCRAB_DEBUG=1" test_writes_debug_log_when_enabled
 run_test "no debug log when PERMITCRAB_DEBUG unset" test_no_debug_log_when_disabled
+run_test "canonicalizes non-existent path" test_canonicalizes_non_existent_path
+run_test "canonicalizes through symlink in existing dir" test_canonicalizes_through_symlink
+run_test "POSIX bracket pattern silently mismatches (locks in JS-regex behavior)" test_posix_bracket_pattern_silently_mismatches
+run_test "\\S+ shorthand pattern matches real path" test_S_shorthand_pattern_matches
 
 echo
 echo "  $pass passed, $fail failed"

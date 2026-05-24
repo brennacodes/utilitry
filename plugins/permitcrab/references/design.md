@@ -14,25 +14,35 @@ permitcrab solves this by installing its runtime scripts to a known, stable path
 permitcrab/
 ├── .claude-plugin/plugin.json
 ├── README.md
-├── VERSION                          # Single source of truth for install-time drift detection
-├── hooks/hooks.json                 # Plugin-level hooks (SessionStart, PreToolUse, PermissionRequest, Notification)
+├── VERSION                                # Single source of truth for install-time drift detection
+├── hooks/hooks.json                       # Plugin-level hooks (SessionStart, PreToolUse, PermissionRequest, Notification)
 ├── scripts/
-│   ├── resolve-permissions.sh       # The engine
-│   ├── auto-deny-dangerous.sh       # Dangerous-command safety net
-│   ├── permission-notification.sh
-│   ├── install.sh                   # Copies scripts to ~/.permitcrab/
-│   ├── uninstall.sh                 # Removes scripts from ~/.permitcrab/
-│   └── ensure-installed.sh          # SessionStart helper; reinstalls on version drift
+│   ├── resolve-permissions.js             # The engine
+│   ├── auto-deny-dangerous.js             # Dangerous-command safety net
+│   ├── permission-notification.js
+│   ├── install.sh                         # Copies scripts and lib/ to ~/.permitcrab/
+│   ├── uninstall.sh                       # Removes scripts and lib/ from ~/.permitcrab/
+│   ├── ensure-installed.sh                # SessionStart helper; reinstalls on version drift
+│   └── lib/
+│       ├── js-yaml.js                     # Vendored YAML parser
+│       ├── permissions.js                 # YAML loading, glob compilation, evaluate, safety rules
+│       ├── io.js                          # stdin parsing, hook response emit, security log
+│       └── README.md
 ├── skills/
 │   ├── install/SKILL.md
 │   ├── uninstall/SKILL.md
 │   ├── setup/SKILL.md
+│   ├── setup-test/SKILL.md
 │   ├── audit/SKILL.md
 │   └── doctor/SKILL.md
 ├── references/
 │   └── permission-anti-patterns.md
 └── tests/
 ```
+
+### Why Node only
+
+Claude Code already requires Node, so Node is guaranteed to be present on every host that runs the plugin. Python 3 and `jq` were soft assumptions in earlier versions; standardizing on Node removes that assumption gap, lets the resolver and helpers share a single parsing and matching module (`scripts/lib/permissions.js`), and keeps the dependency surface to one vendored file (`scripts/lib/js-yaml.js`). The plugin therefore runs offline, with no `npm install` step and no writes under `~/.npm/`.
 
 ### Install path
 
@@ -43,9 +53,11 @@ permitcrab/
 permitcrab's `hooks/hooks.json` declares hooks at the plugin level, which fire session-wide:
 
 - **SessionStart**: runs `ensure-installed.sh`, which calls `install.sh` if `~/.permitcrab/` is missing or its `VERSION` does not match the plugin's `VERSION`. Self-repairs on plugin upgrade.
-- **PreToolUse:Bash**: runs `auto-deny-dangerous.sh`. Global safety net for destructive commands; fires regardless of any skill's whitelist.
-- **PermissionRequest:Bash|Read|Write|Edit**: runs `~/.permitcrab/resolve-permissions.sh` with `${CLAUDE_SKILL_DIR:-}`. The resolver reads `${CLAUDE_SKILL_DIR}/SKILL.md` for the active skill, parses its `permissions:` block, and auto-approves matching tool calls. When no skill is active or no `permissions:` block exists, the request falls through to the normal Claude Code permission flow.
-- **Notification:permission_prompt**: runs `~/.permitcrab/permission-notification.sh`. Fires only when `PermissionRequest` hooks did not auto-resolve -- i.e. when a human actually needs to respond. This avoids notification noise from auto-approved/denied requests.
+- **PreToolUse:Bash**: runs `auto-deny-dangerous.js`. Global safety net for destructive commands; fires regardless of any skill's whitelist.
+- **PermissionRequest:Bash|Read|Write|Edit**: runs `~/.permitcrab/resolve-permissions.js` with `${CLAUDE_SKILL_DIR:-}`. The resolver reads `${CLAUDE_SKILL_DIR}/SKILL.md` for the active skill, parses its `permissions:` block, and auto-approves matching tool calls. When no skill is active or no `permissions:` block exists, the request falls through to the normal Claude Code permission flow.
+- **Notification:permission_prompt**: runs `~/.permitcrab/permission-notification.js`. Fires only when `PermissionRequest` hooks did not auto-resolve -- i.e. when a human actually needs to respond. This avoids notification noise from auto-approved/denied requests.
+
+Each `.js` entrypoint resolves its sibling `lib/` via `__dirname`, so the same code works whether the script runs from the plugin tree (under `${CLAUDE_PLUGIN_ROOT}`) or from the post-install copy under `~/.permitcrab/`. Both locations contain identical `lib/` directories; `install.sh` is the only thing that updates the post-install copy.
 
 Because the `PermissionRequest` hook is plugin-level rather than per-skill, no other plugin needs to wire hooks into its own SKILL.md files. They only need to declare a `permissions:` block.
 
@@ -53,11 +65,11 @@ Because the `PermissionRequest` hook is plugin-level rather than per-skill, no o
 
 ### permitcrab:install
 
-Wraps `scripts/install.sh`, which copies the four runtime scripts (`resolve-permissions.sh`, `auto-deny-dangerous.sh`, `permission-notification.sh`, `uninstall.sh`) and `VERSION` to `~/.permitcrab/`, chmods them executable, verifies each copy, and writes `VERSION` last so a partial install never looks healthy to `doctor`. Idempotent.
+Wraps `scripts/install.sh`, which copies the four runtime files (`resolve-permissions.js`, `auto-deny-dangerous.js`, `permission-notification.js`, `uninstall.sh`), the shared `lib/` directory, and `VERSION` to `~/.permitcrab/`. It chmods the three `.js` entrypoints executable, verifies each copy, removes any stale pre-0.2.0 `.sh` entrypoints from `$DEST`, and writes `VERSION` last so a partial install never looks healthy to `doctor`. Idempotent.
 
 ### permitcrab:uninstall
 
-Wraps `scripts/uninstall.sh`, which removes the runtime scripts (including itself) and `VERSION` from `~/.permitcrab/`, then removes the directory if empty. Preserves `security.log` if present.
+Wraps `scripts/uninstall.sh`, which removes the runtime scripts (including itself), the `lib/` directory, and `VERSION` from `~/.permitcrab/`, then removes the directory if empty. Preserves `security.log` if present.
 
 ### permitcrab:setup
 

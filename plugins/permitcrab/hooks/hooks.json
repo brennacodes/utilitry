@@ -18,7 +18,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/scripts/auto-deny-dangerous.sh",
+            "command": "${CLAUDE_PLUGIN_ROOT}/scripts/auto-deny-dangerous.js",
             "timeout": 5
           }
         ]
@@ -30,7 +30,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "$HOME/.permitcrab/resolve-permissions.sh auto ${CLAUDE_SKILL_DIR:-}",
+            "command": "$HOME/.permitcrab/resolve-permissions.js auto ${CLAUDE_SKILL_DIR:-}",
             "timeout": 5
           }
         ]
@@ -43,7 +43,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "$HOME/.permitcrab/permission-notification.sh",
+            "command": "$HOME/.permitcrab/permission-notification.js",
             "timeout": 5
           }
         ]

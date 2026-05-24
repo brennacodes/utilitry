@@ -11,6 +11,12 @@ for test in "$SCRIPT_DIR"/test_*.sh; do
   echo
 done
 
+for test in "$SCRIPT_DIR"/test_*.js; do
+  [[ -f "$test" ]] || continue
+  node "$test" || failed=$((failed + 1))
+  echo
+done
+
 if [[ $failed -eq 0 ]]; then
   echo "All test suites passed."
   exit 0

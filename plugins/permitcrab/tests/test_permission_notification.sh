@@ -1,12 +1,13 @@
 #!/bin/bash
-# Tests for permission-notification.sh.
+# Tests for permission-notification.js.
 # Mocks osascript/notify-send/powershell.exe via PATH to avoid firing real desktop notifications.
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PLUGIN_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-NOTIFY="$PLUGIN_ROOT/scripts/permission-notification.sh"
+NOTIFY="$PLUGIN_ROOT/scripts/permission-notification.js"
+HELPERS="$SCRIPT_DIR/lib"
 
 TMP="$(mktemp -d)"
 MOCK_BIN="$TMP/bin"
@@ -42,8 +43,10 @@ EOF
   chmod +x "$MOCK_BIN/$name"
 }
 
+NODE_BIN_DIR="$(dirname "$(command -v node)")"
+
 invoke_with_mocks() {
-  PATH="$MOCK_BIN:/usr/bin:/bin" bash "$NOTIFY"
+  PATH="$MOCK_BIN:$NODE_BIN_DIR:/usr/bin:/bin" "$NOTIFY"
 }
 
 test_uses_osascript_when_available() {
@@ -54,16 +57,11 @@ test_uses_osascript_when_available() {
   [[ -f "$TMP/calls.log" ]] && grep -q "MOCK:osascript" "$TMP/calls.log"
 }
 
-# Skipping a notify-send fallback test: on macOS the real /usr/bin/osascript is
-# always in PATH (we need /usr/bin for jq, tr, sed, etc.) and `command -v` finds
-# it first. The fallback chain is exercised in practice; not unit-testable here.
-
 test_handles_missing_fields() {
   clear_mocks
   rm -f "$TMP/calls.log"
   write_mock osascript
   echo '{}' | invoke_with_mocks >/dev/null 2>&1
-  # Should still invoke with defaults, not crash
   [[ -f "$TMP/calls.log" ]] && grep -q "Claude Code" "$TMP/calls.log" && grep -q "Permission needed" "$TMP/calls.log"
 }
 
@@ -72,7 +70,6 @@ test_sanitizes_quotes_and_backslashes() {
   rm -f "$TMP/calls.log"
   write_mock osascript
   echo '{"message":"hello \"world\" \\\\test","title":"t"}' | invoke_with_mocks >/dev/null 2>&1
-  # AppleScript escaped form contains \" and \\, but no unescaped " adjacent to the title delimiter
   [[ -f "$TMP/calls.log" ]] && grep -q "MOCK:osascript" "$TMP/calls.log"
 }
 
@@ -82,7 +79,7 @@ test_truncates_long_message() {
   write_mock osascript
   local long
   long=$(printf 'x%.0s' {1..400})
-  jq -n --arg m "$long" '{message: $m, title: "t"}' | invoke_with_mocks >/dev/null 2>&1
+  node "$HELPERS/make-request.js" notify "$long" "t" | invoke_with_mocks >/dev/null 2>&1
   local call_line
   call_line=$(grep "MOCK:osascript" "$TMP/calls.log" | head -1)
   local x_count
@@ -92,11 +89,8 @@ test_truncates_long_message() {
 
 test_bell_fallback_when_no_command() {
   clear_mocks
-  # Empty MOCK_BIN means none of osascript/notify-send/powershell.exe exist
   local out
   out=$(echo '{"message":"x"}' | invoke_with_mocks 2>&1)
-  # The bell is a literal \a; in captured output it may be invisible.
-  # Just verify the script exited cleanly (no error message).
   [[ $? -eq 0 ]]
 }
 
