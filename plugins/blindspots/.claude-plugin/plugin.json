@@ -1,0 +1,10 @@
+{
+  "name": "blindspots",
+  "version": "0.1.0",
+  "description": "Capture, browse, and consume agentic blindspots - default tendencies that produce bad outputs in specific contexts. Records live as markdown files with YAML frontmatter under ~/.blindspots/.",
+  "author": {
+    "name": "Brenna Stuart"
+  },
+  "repository": "https://github.com/brennacodes/utilitry",
+  "keywords": ["blindspots", "agents", "review", "claude-code", "patterns"]
+}

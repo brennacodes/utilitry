@@ -15,6 +15,11 @@
       "name": "notably",
       "source": "./plugins/notably",
       "description": "Capture and act on todos, reminders, and notes. Items live as markdown files with YAML frontmatter under ~/.notably/. Reminders can fire via SessionStart surfacing, scheduled remote agents, or local macOS notifications. Slash-only, no model auto-triggering."
+    },
+    {
+      "name": "blindspots",
+      "source": "./plugins/blindspots",
+      "description": "Capture, browse, and consume agentic blindspots - default tendencies that produce bad outputs in specific contexts. Records live as markdown files with YAML frontmatter under ~/.blindspots/."
     }
   ]
 }

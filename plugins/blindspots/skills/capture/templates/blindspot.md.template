@@ -1,0 +1,24 @@
+---
+name: <NAME>
+categories:
+  - <CATEGORY>
+tags:
+  - <TAG>
+applies_when:
+  - <APPLIES_WHEN>
+user_intervention_required: <USER_INTERVENTION_REQUIRED>
+---
+
+# <NAME>
+
+## Behavior
+
+<BEHAVIOR>
+
+## Signal
+
+<SIGNAL>
+
+## Mitigation
+
+<MITIGATION>

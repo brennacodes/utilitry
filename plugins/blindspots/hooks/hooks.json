@@ -1,0 +1,17 @@
+{
+  "description": "blindspots: rebuild ~/.blindspots/index.json and tags.json after a record is written or edited.",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/rebuild-on-record-write.js",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
