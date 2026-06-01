@@ -67,7 +67,7 @@ These are floor protections. Anything that gets past them still has to match a d
 
 ### The dangerous-command deny list
 
-permitcrab's `PreToolUse` hook auto-denies a fixed list of dangerous Bash commands -- destructive `rm`, disk wipes, fork bombs, `chmod -R 777 /`, force-pushing to main/master, `DROP DATABASE`, `curl | bash`, etc. This fires regardless of any skill's whitelist. Denied attempts are logged to `~/.permitcrab/security.log` for review.
+permitcrab's `PreToolUse` hook auto-denies a fixed list of dangerous Bash commands -- destructive `rm`, disk wipes, fork bombs, `chmod -R 777 /`, force-pushing to main/master, `DROP DATABASE`, `curl | bash`, etc. This fires regardless of any skill's whitelist.
 
 The full pattern list lives in `scripts/auto-deny-dangerous.js`.
 
@@ -78,7 +78,7 @@ When a `PermissionRequest` hook does NOT auto-resolve a request -- i.e. when Cla
 ## Skills
 
 - `/permitcrab:install` -- copy scripts to `~/.permitcrab/`. Idempotent.
-- `/permitcrab:uninstall` -- remove scripts from `~/.permitcrab/`. Preserves `security.log`.
+- `/permitcrab:uninstall` -- remove scripts from `~/.permitcrab/`.
 - `/permitcrab:setup` -- add or update a `permissions:` block in a target SKILL.md. Agent-driven; reads the skill body, proposes narrow patterns, confirms before editing.
 - `/permitcrab:audit` -- review one or many `permissions:` blocks against the anti-patterns reference. Reports overly broad, unnecessary, or correct verdicts.
 - `/permitcrab:doctor` -- read-only health check (scripts present, version match, hooks wired correctly).
@@ -87,19 +87,14 @@ When a `PermissionRequest` hook does NOT auto-resolve a request -- i.e. when Cla
 
 When Claude Code is about to run a tool call, permitcrab's resolver:
 
-1. Reads `${CLAUDE_SKILL_DIR}/SKILL.md` for whatever skill is currently active. If no skill is active, the resolver does nothing -- the request falls through to normal handling.
-2. Parses the `permissions:` block.
-3. For Bash, checks the command against the safety rules above, then against each declared regex pattern. First match wins; the request is approved.
-4. For Read/Write/Edit, canonicalizes the file path, then checks each declared glob (with appropriate `access`). First match wins.
-5. If nothing matches, the request falls through.
+1. Reads `transcript_path` and `tool_use_id` from the hook's stdin payload, walks the session transcript JSONL backward to find the assistant entry that emitted that tool_use, and reads its `attributionSkill` field. If the entry has no `attributionSkill` (the call did not originate from a skill), the resolver does nothing -- the request falls through to normal handling.
+2. Resolves the skill name to a SKILL.md path: plugin-namespaced names (`plugin:skill`) read `~/.claude/plugins/installed_plugins.json`; unnamespaced names check the project's `.claude/skills/<name>/SKILL.md` then `~/.claude/skills/<name>/SKILL.md`. Any failure falls through silently.
+3. Parses the `permissions:` block on that SKILL.md.
+4. For Bash, checks the command against the safety rules above, then against each declared regex pattern. First match wins; the request is approved.
+5. For Read/Write/Edit, canonicalizes the file path, then checks each declared glob (with appropriate `access`). First match wins.
+6. If nothing matches, the request falls through.
 
 See `references/permission-anti-patterns.md` for guidance on writing good patterns.
-
-## Debugging
-
-Set `PERMITCRAB_DEBUG=1` in your environment to log resolver decisions to `${CLAUDE_PROJECT_DIR}/.claude/local/permitcrab-debug.log`. The log shows what pattern matched, what didn't, and why a request fell through.
-
-If permitcrab seems broken, run `/permitcrab:doctor` first.
 
 ## Uninstall
 
@@ -109,7 +104,7 @@ Run the uninstall skill:
 /permitcrab:uninstall
 ```
 
-That removes everything from `~/.permitcrab/` except `security.log`. The plugin itself remains installed; remove it via your plugin manager. The plugin's SessionStart hook will reinstall on the next session if the plugin is still installed.
+That removes everything from `~/.permitcrab/`. The plugin itself remains installed; remove it via your plugin manager. The plugin's SessionStart hook will reinstall on the next session if the plugin is still installed.
 
 ## Requirements
 
@@ -133,7 +128,7 @@ permitcrab/
 │   └── lib/
 │       ├── js-yaml.js                # Vendored YAML parser
 │       ├── permissions.js            # Shared YAML/glob/safety logic
-│       ├── io.js                     # stdin parsing, hook response, log writer
+│       ├── io.js                     # stdin parsing, hook response
 │       └── README.md
 ├── skills/
 │   ├── install/SKILL.md

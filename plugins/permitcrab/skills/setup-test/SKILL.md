@@ -1,6 +1,6 @@
 ---
 name: setup-test
-description: "Test harness invoked by permitcrab:setup to verify that a candidate permissions block produces the intended approve / passthrough / deny outcomes. Replays each case in test-plan.json against the same resolver script that the live PermissionRequest hook runs, with CLAUDE_SKILL_DIR pointed at this skill's own dir. Not for general use; setup writes the test plan and permissions block into this skill before invoking it."
+description: "Test harness invoked by permitcrab:setup to verify that a candidate permissions block produces the intended approve / passthrough / deny outcomes. Replays each case in test-plan.json against the same resolver script that the live PermissionRequest hook runs, passing this skill's own directory as the resolver's explicit skill-dir argument. Not for general use; setup writes the test plan and permissions block into this skill before invoking it."
 disable-model-invocation: true
 allowed-tools:
   - "Bash"
@@ -26,7 +26,7 @@ Then it invokes this skill. When invoked, this skill executes each test case in 
    ${CLAUDE_PLUGIN_ROOT}/skills/setup-test/scripts/run-test-plan.js
    ```
 
-   The runner reads `test-plan.json`, replays each case by piping a synthetic tool-use JSON payload to the resolver script (the same script that runs from the PermissionRequest hook), with `CLAUDE_SKILL_DIR` pointed at this skill's own directory so the resolver loads the candidate permissions injected above. It prints a structured report to stdout.
+   The runner reads `test-plan.json`, replays each case by piping a synthetic tool-use JSON payload to the resolver script (the same script that runs from the PermissionRequest hook), passing this skill's own directory as the resolver's explicit skill-dir argument so the resolver loads the candidate permissions injected above. The argument bypasses transcript lookup, which is how the live hook normally derives the active skill. It prints a structured report to stdout.
 
 2. After printing the report, the runner writes a machine-readable copy to `${CLAUDE_PLUGIN_ROOT}/skills/setup-test/last-report.json` for `setup` to consume.
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Remove permitcrab's installed scripts from ~/.permitcrab/. Safe to run on a
-# missing install. Leaves the security.log in place.
+# missing install.
 
 set -euo pipefail
 
@@ -27,7 +27,6 @@ done
 
 rm -rf "$DEST/lib"
 
-# Remove the directory only if empty; preserve security.log if present.
 rmdir "$DEST" 2>/dev/null || true
 
 echo "permitcrab uninstall: removed scripts from $DEST"

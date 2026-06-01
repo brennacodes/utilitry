@@ -108,12 +108,6 @@ test_allows_safe_command() {
   [[ "$(echo "$out" | decision_of)" == "passthrough" ]]
 }
 
-test_logs_blocked_attempt() {
-  rm -f "$TEST_HOME/.permitcrab/security.log"
-  bash_request "rm -rf /" | invoke >/dev/null 2>&1 || true
-  [[ -f "$TEST_HOME/.permitcrab/security.log" ]] && grep -q "BLOCKED" "$TEST_HOME/.permitcrab/security.log"
-}
-
 echo "test_auto_deny_dangerous.sh"
 run_test "denies rm -rf /" test_denies_rm_rf_root
 run_test "denies curl | bash" test_denies_curl_pipe_bash
@@ -121,7 +115,6 @@ run_test "denies force push to main" test_denies_force_push_main
 run_test "denies DROP DATABASE" test_denies_drop_database
 run_test "denies sudo rm" test_denies_sudo_rm
 run_test "passes through safe command" test_allows_safe_command
-run_test "logs blocked attempt to security.log" test_logs_blocked_attempt
 run_test "denies rm --no-preserve-root" test_denies_rm_no_preserve_root
 run_test "denies /bin/rm -rf" test_denies_bin_rm_rf
 run_test "denies escaped \\rm -rf" test_denies_escaped_rm

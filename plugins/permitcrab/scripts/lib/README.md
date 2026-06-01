@@ -13,8 +13,11 @@ or from the post-install copy under `~/.permitcrab/`.
   Sourced from `https://cdn.jsdelivr.net/npm/js-yaml@4.1.0/dist/js-yaml.js`.
   Upstream license: MIT, header preserved at the top of the file.
 - `permissions.js` - YAML loading from SKILL.md frontmatter, glob compilation,
-  allow evaluation, and the engine safety rules.
-- `io.js` - stdin JSON read, hook response emission, security log writer.
+  allow evaluation, the engine safety rules, transcript scanning for
+  `attributionSkill` (`findAttributionSkillInTranscript`), and skill name to
+  SKILL.md path resolution across project / user / plugin scopes
+  (`resolveSkillPath`).
+- `io.js` - stdin JSON read, hook response emission.
 
 ## Why vendored
 

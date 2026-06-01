@@ -1,17 +1,6 @@
 {
   "description": "permitcrab: declarative permission resolution, dangerous-command safety net, and human-prompt notifications.",
   "hooks": {
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/scripts/ensure-installed.sh",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
     "PreToolUse": [
       {
         "matcher": "Bash",
@@ -30,7 +19,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "$HOME/.permitcrab/resolve-permissions.js auto ${CLAUDE_SKILL_DIR:-}",
+            "command": "${CLAUDE_PLUGIN_ROOT}/scripts/resolve-permissions.js auto",
             "timeout": 5
           }
         ]
@@ -43,7 +32,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "$HOME/.permitcrab/permission-notification.js",
+            "command": "${CLAUDE_PLUGIN_ROOT}/scripts/permission-notification.js",
             "timeout": 5
           }
         ]

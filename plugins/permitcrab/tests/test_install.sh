@@ -100,13 +100,6 @@ test_uninstall_safe_on_missing_install() {
   HOME="$TEST_HOME" bash "$PLUGIN_ROOT/scripts/uninstall.sh" >/dev/null 2>&1
 }
 
-test_uninstall_preserves_security_log() {
-  install_to_fake_home
-  echo "[2026-05-11] test log entry" > "$TEST_HOME/.permitcrab/security.log"
-  HOME="$TEST_HOME" bash "$PLUGIN_ROOT/scripts/uninstall.sh" >/dev/null 2>&1
-  [[ -f "$TEST_HOME/.permitcrab/security.log" ]] && grep -q "test log entry" "$TEST_HOME/.permitcrab/security.log"
-}
-
 test_install_creates_lib_directory() {
   rm -rf "$TEST_HOME/.permitcrab"
   install_to_fake_home
@@ -145,7 +138,6 @@ run_test "ensure-installed repairs missing scripts" test_ensure_installed_repair
 run_test "ensure-installed repairs version drift" test_ensure_installed_repairs_version_drift
 run_test "uninstall removes scripts" test_uninstall_removes_scripts
 run_test "uninstall is safe on missing install" test_uninstall_safe_on_missing_install
-run_test "uninstall preserves security.log" test_uninstall_preserves_security_log
 run_test "install creates lib/ with required modules" test_install_creates_lib_directory
 run_test "install removes stale .sh files from destination" test_install_removes_stale_sh_files
 run_test "uninstall removes lib/" test_uninstall_removes_lib

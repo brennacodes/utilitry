@@ -4,7 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { readStdin, logSecurity } = require(path.join(__dirname, 'lib', 'io'));
+const { readStdin } = require(path.join(__dirname, 'lib', 'io'));
 
 function which(cmd) {
   const envPath = process.env.PATH || '';
@@ -87,7 +87,6 @@ function sanitizeShell(s) {
   }
 
   process.stdout.write('');
-})().catch((err) => {
-  try { logSecurity('ERROR ' + (process.argv[1] || 'permission-notification.js') + ': ' + (err && (err.stack || err.message) || String(err))); } catch (_e) {}
+})().catch(() => {
   process.exit(0);
 });

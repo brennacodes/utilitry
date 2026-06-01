@@ -3,6 +3,24 @@ name: doctor
 description: "Diagnose permitcrab install health - script presence, version drift, hook wiring, common misconfigurations. Use when permitcrab isn't working as expected, the user asks to debug, troubleshoot, verify, or validate permitcrab, after upgrading the plugin, or to check status of a fresh install. Read-only; reports issues but does not fix them."
 allowed-tools:
   - "Bash"
+  - "Read"
+  - "Grep"
+permissions:
+  bash:
+    - "^node --version$"
+    - "^ls -la? \\S+/\\.permitcrab/?$"
+    - "^ls -la? \\S+/\\.permitcrab/lib/?$"
+  paths:
+    - pattern: "**/.permitcrab/VERSION"
+      access: read
+    - pattern: "**/.permitcrab/lib/*"
+      access: read
+    - pattern: "**/permitcrab/VERSION"
+      access: read
+    - pattern: "**/permitcrab/hooks/hooks.json"
+      access: read
+    - pattern: "**/SKILL.md"
+      access: read
 ---
 
 # permitcrab:doctor
@@ -53,11 +71,7 @@ Use `Grep` (with `output_mode: files_with_matches`) to find `resolve-permissions
 
 Report each instance found, with the file path. If more than 20 hits, summarize counts and list the first 20 only.
 
-### 6. Recent ERROR lines in security.log
-
-If `~/.permitcrab/security.log` exists, scan its tail for lines beginning with `ERROR ` (these are emitted when a hook entrypoint's top-level catch fires, e.g. on a missing module or syntax error). Surface up to the last 10 such lines. Each line indicates a quietly broken hook that fell through instead of blocking the user.
-
-### 7. SKILL.md sanity
+### 6. SKILL.md sanity
 
 Use `Grep` to find SKILL.md files containing a `permissions:` block (pattern `^permissions:`, `output_mode: files_with_matches`). For each hit:
 

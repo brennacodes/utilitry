@@ -10,7 +10,6 @@ function libDir() {
 }
 
 const yaml = require(path.join(libDir(), 'js-yaml'));
-const { logSecurity } = require(path.join(libDir(), 'io'));
 
 function main() {
   const args = process.argv.slice(2);
@@ -59,7 +58,6 @@ function main() {
 
 try {
   main();
-} catch (err) {
-  try { logSecurity('ERROR ' + (process.argv[1] || 'validate-frontmatter.js') + ': ' + (err && (err.stack || err.message) || String(err))); } catch (_e) {}
+} catch (_err) {
   process.exit(0);
 }

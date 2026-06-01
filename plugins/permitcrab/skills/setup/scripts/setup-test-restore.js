@@ -9,8 +9,6 @@ function libDir() {
   return path.join(__dirname, '..', '..', '..', 'scripts', 'lib');
 }
 
-const { logSecurity } = require(path.join(libDir(), 'io'));
-
 function main() {
   const scriptDir = __dirname;
   const pluginRoot = path.resolve(scriptDir, '..', '..', '..');
@@ -74,7 +72,6 @@ function splitFrontmatter(content) {
 
 try {
   main();
-} catch (err) {
-  try { logSecurity('ERROR ' + (process.argv[1] || 'setup-test-restore.js') + ': ' + (err && (err.stack || err.message) || String(err))); } catch (_e) {}
+} catch (_err) {
   process.exit(0);
 }

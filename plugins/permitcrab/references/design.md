@@ -26,7 +26,7 @@ permitcrab/
 │   └── lib/
 │       ├── js-yaml.js                     # Vendored YAML parser
 │       ├── permissions.js                 # YAML loading, glob compilation, evaluate, safety rules
-│       ├── io.js                          # stdin parsing, hook response emit, security log
+│       ├── io.js                          # stdin parsing, hook response emit
 │       └── README.md
 ├── skills/
 │   ├── install/SKILL.md
@@ -54,7 +54,7 @@ permitcrab's `hooks/hooks.json` declares hooks at the plugin level, which fire s
 
 - **SessionStart**: runs `ensure-installed.sh`, which calls `install.sh` if `~/.permitcrab/` is missing or its `VERSION` does not match the plugin's `VERSION`. Self-repairs on plugin upgrade.
 - **PreToolUse:Bash**: runs `auto-deny-dangerous.js`. Global safety net for destructive commands; fires regardless of any skill's whitelist.
-- **PermissionRequest:Bash|Read|Write|Edit**: runs `~/.permitcrab/resolve-permissions.js` with `${CLAUDE_SKILL_DIR:-}`. The resolver reads `${CLAUDE_SKILL_DIR}/SKILL.md` for the active skill, parses its `permissions:` block, and auto-approves matching tool calls. When no skill is active or no `permissions:` block exists, the request falls through to the normal Claude Code permission flow.
+- **PermissionRequest:Bash|Read|Write|Edit**: runs `~/.permitcrab/resolve-permissions.js`. The resolver reads `transcript_path` and `tool_use_id` from the hook's stdin payload, scans the session transcript for the assistant message that emitted that tool_use, reads the `attributionSkill` field on that entry, resolves the skill name to a SKILL.md path across project / user / plugin scopes, parses its `permissions:` block, and auto-approves matching tool calls. When the tool call has no `attributionSkill` (top-level user request, subagent without a skill) or no `permissions:` block exists, the request falls through to the normal Claude Code permission flow.
 - **Notification:permission_prompt**: runs `~/.permitcrab/permission-notification.js`. Fires only when `PermissionRequest` hooks did not auto-resolve -- i.e. when a human actually needs to respond. This avoids notification noise from auto-approved/denied requests.
 
 Each `.js` entrypoint resolves its sibling `lib/` via `__dirname`, so the same code works whether the script runs from the plugin tree (under `${CLAUDE_PLUGIN_ROOT}`) or from the post-install copy under `~/.permitcrab/`. Both locations contain identical `lib/` directories; `install.sh` is the only thing that updates the post-install copy.
@@ -69,7 +69,7 @@ Wraps `scripts/install.sh`, which copies the four runtime files (`resolve-permis
 
 ### permitcrab:uninstall
 
-Wraps `scripts/uninstall.sh`, which removes the runtime scripts (including itself), the `lib/` directory, and `VERSION` from `~/.permitcrab/`, then removes the directory if empty. Preserves `security.log` if present.
+Wraps `scripts/uninstall.sh`, which removes the runtime scripts (including itself), the `lib/` directory, and `VERSION` from `~/.permitcrab/`, then removes the directory if empty.
 
 ### permitcrab:setup
 
@@ -85,7 +85,7 @@ Read-only health check: scripts present at `~/.permitcrab/`, version match betwe
 
 ## The `permissions:` frontmatter convention
 
-This is permitcrab's own convention, not a Claude Code construct. The official frontmatter spec lists `allowed-tools` but not `permissions:`. permitcrab's resolver reads the convention from `${CLAUDE_SKILL_DIR}/SKILL.md` at runtime. Claude Code itself ignores unrecognized frontmatter keys, so the field is inert except for permitcrab's resolver.
+This is permitcrab's own convention, not a Claude Code construct. The official frontmatter spec lists `allowed-tools` but not `permissions:`. permitcrab's resolver reads the convention from the SKILL.md it resolves from the transcript's `attributionSkill` field (or from an explicit third-argv override used by the `setup-test` runner). Claude Code itself ignores unrecognized frontmatter keys, so the field is inert except for permitcrab's resolver.
 
 Shape:
 
@@ -97,6 +97,21 @@ permissions:
     - pattern: "<glob>"
       access: read | write | both
 ```
+
+## Identifying the active skill
+
+`CLAUDE_SKILL_DIR` is a string substitution available inside SKILL.md bash injection commands, not an environment variable propagated to hook processes. Only `CLAUDE_PROJECT_DIR`, `CLAUDE_PLUGIN_ROOT`, and `CLAUDE_PLUGIN_DATA` are exported to hook commands. The resolver therefore cannot read `${CLAUDE_SKILL_DIR}` directly. Instead it derives the active skill from the session transcript.
+
+Every assistant message that originates from a skill is written to the session transcript JSONL with a top-level `attributionSkill` field. The `PermissionRequest` hook payload includes `transcript_path` (path to that JSONL) and `tool_use_id` (the id of the tool_use block being evaluated). The resolver scans the transcript from most-recent to oldest, finds the assistant entry whose `message.content[]` contains a `tool_use` with id `tool_use_id`, and reads `attributionSkill` from that entry.
+
+Name to path resolution lives in `scripts/lib/permissions.js` as `resolveSkillPath(name, opts)`:
+
+- `name` contains `:`: split into `<pluginId>:<subdir>`. Read `~/.claude/plugins/installed_plugins.json`, find the first plugin key whose `<key>@<marketplace>` left segment matches `pluginId`, take its first scope entry's `installPath`. Try `<installPath>/skills/<subdir>/SKILL.md`; if that does not exist, try `<installPath>/SKILL.md` and accept it only when its frontmatter `name` equals `<subdir>` (the plugin-root SKILL.md case).
+- `name` has no `:`: try `<projectRoot>/.claude/skills/<name>/SKILL.md` then `<home>/.claude/skills/<name>/SKILL.md`. Project root is `process.env.CLAUDE_PROJECT_DIR` with a fallback to the stdin `cwd` field.
+
+Any failed lookup, missing file, malformed registry, or absent `attributionSkill` produces a clean pass-through; the resolver never errors out on this path.
+
+The `setup-test` runner exercises the resolver without writing a synthetic transcript by passing the skill directory as `process.argv[3]`. The resolver treats that argument as an explicit override that bypasses transcript lookup.
 
 ## Compaction stance
 

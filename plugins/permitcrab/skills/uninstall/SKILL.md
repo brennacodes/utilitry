@@ -1,6 +1,6 @@
 ---
 name: uninstall
-description: "Remove permitcrab's runtime scripts from ~/.permitcrab/. Use when the user asks to uninstall, remove, or clean up permitcrab. Does not remove the plugin itself; uninstall that via your plugin manager. Preserves ~/.permitcrab/security.log if present."
+description: "Remove permitcrab's runtime scripts from ~/.permitcrab/. Use when the user asks to uninstall, remove, or clean up permitcrab. Does not remove the plugin itself; uninstall that via your plugin manager."
 allowed-tools:
   - "Bash"
 permissions:
@@ -24,7 +24,6 @@ Removes permitcrab's installed runtime scripts from `~/.permitcrab/`. Does not u
 
 ## What stays
 
-- `~/.permitcrab/security.log` if present (preserved for forensic review)
 - The permitcrab plugin itself (uninstall that via your plugin manager)
 
 ## How to run

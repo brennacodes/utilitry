@@ -1,6 +1,7 @@
 'use strict';
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const yaml = require('./js-yaml');
 
@@ -149,12 +150,34 @@ function matchSide(side, toolType, input) {
 
   for (const entry of side.paths || []) {
     if (!accessFilter.test(entry.access)) continue;
+    const effectivePattern = canonicalizePattern(entry.pattern);
     let regex;
-    try { regex = new RegExp('(^|/)' + globToRegex(entry.pattern) + '$'); }
+    try { regex = new RegExp('(^|/)' + globToRegex(effectivePattern) + '$'); }
     catch (_err) { continue; }
     if (regex.test(canon)) return true;
   }
   return false;
+}
+
+function canonicalizePattern(pattern) {
+  if (typeof pattern !== 'string' || pattern.length === 0) return pattern;
+  if (pattern[0] !== '/') return pattern;
+  const trailingSlash = pattern.length > 1 && pattern[pattern.length - 1] === '/';
+  const parts = pattern.split('/');
+  let splitIdx = parts.length;
+  for (let i = 0; i < parts.length; i++) {
+    if (/[*?\[\]]/.test(parts[i])) { splitIdx = i; break; }
+  }
+  const literalPrefix = parts.slice(0, splitIdx).join('/') || '/';
+  const tail = parts.slice(splitIdx).join('/');
+  const canonical = canonicalPath(literalPrefix);
+  if (!canonical) return pattern;
+  let result;
+  if (!tail) result = canonical;
+  else if (canonical === '/') result = '/' + tail;
+  else result = canonical + '/' + tail;
+  if (trailingSlash && result[result.length - 1] !== '/') result += '/';
+  return result;
 }
 
 function globToRegex(glob) {
@@ -217,10 +240,181 @@ function canonicalPath(p) {
   }
 }
 
+function findActiveSkill(transcriptPath) {
+  if (typeof transcriptPath !== 'string' || transcriptPath.length === 0) return null;
+  let text;
+  try { text = fs.readFileSync(transcriptPath, 'utf8'); } catch (_err) { return null; }
+  const lines = text.split('\n');
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const line = lines[i];
+    if (!line) continue;
+    let entry;
+    try { entry = JSON.parse(line); } catch (_err) { continue; }
+    if (!entry) continue;
+    if (entry.type === 'assistant' && typeof entry.attributionSkill === 'string' && entry.attributionSkill.length > 0) {
+      return entry.attributionSkill;
+    }
+    if (entry.type === 'user') {
+      const name = extractSlashCommandName(entry);
+      if (name) return name;
+    }
+  }
+  return null;
+}
+
+function extractSlashCommandName(userEntry) {
+  const msg = userEntry && userEntry.message;
+  if (!msg) return null;
+  const texts = [];
+  if (typeof msg.content === 'string') {
+    texts.push(msg.content);
+  } else if (Array.isArray(msg.content)) {
+    for (const block of msg.content) {
+      if (block && typeof block.text === 'string') texts.push(block.text);
+    }
+  }
+  for (const t of texts) {
+    const m = t.match(/<command-name>\/([^<\s]+)<\/command-name>/);
+    if (m && m[1]) return m[1];
+  }
+  return null;
+}
+
+function findAttributionSkillInTranscript(transcriptPath, matcher) {
+  if (typeof transcriptPath !== 'string' || transcriptPath.length === 0) return null;
+  if (!matcher || typeof matcher !== 'object') return null;
+  const toolUseId = typeof matcher.toolUseId === 'string' ? matcher.toolUseId : '';
+  const toolName = typeof matcher.toolName === 'string' ? matcher.toolName : '';
+  const toolInput = (matcher.toolInput && typeof matcher.toolInput === 'object') ? matcher.toolInput : null;
+  const canMatchById = toolUseId.length > 0;
+  const canMatchByInput = toolName.length > 0 && toolInput !== null;
+  if (!canMatchById && !canMatchByInput) return null;
+
+  let text;
+  try {
+    text = fs.readFileSync(transcriptPath, 'utf8');
+  } catch (_err) {
+    return null;
+  }
+  const lines = text.split('\n');
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const line = lines[i];
+    if (!line) continue;
+    let entry;
+    try { entry = JSON.parse(line); } catch (_err) { continue; }
+    if (!entry || entry.type !== 'assistant') continue;
+    const content = entry.message && Array.isArray(entry.message.content) ? entry.message.content : null;
+    if (!content) continue;
+    let matched = false;
+    for (const block of content) {
+      if (!block || block.type !== 'tool_use') continue;
+      if (canMatchById && block.id === toolUseId) { matched = true; break; }
+      if (canMatchByInput && block.name === toolName && deepEqual(block.input, toolInput)) { matched = true; break; }
+    }
+    if (!matched) continue;
+    return typeof entry.attributionSkill === 'string' && entry.attributionSkill.length > 0
+      ? entry.attributionSkill
+      : null;
+  }
+  return null;
+}
+
+function deepEqual(a, b) {
+  if (a === b) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+  const aIsArr = Array.isArray(a);
+  if (aIsArr !== Array.isArray(b)) return false;
+  if (aIsArr) {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (!deepEqual(a[i], b[i])) return false;
+    return true;
+  }
+  const ak = Object.keys(a);
+  const bk = Object.keys(b);
+  if (ak.length !== bk.length) return false;
+  for (const k of ak) {
+    if (!Object.prototype.hasOwnProperty.call(b, k)) return false;
+    if (!deepEqual(a[k], b[k])) return false;
+  }
+  return true;
+}
+
+function resolveSkillPath(name, opts) {
+  if (typeof name !== 'string' || name.length === 0) return null;
+  const home = (opts && opts.home) || os.homedir();
+  const project = (opts && opts.project) || '';
+
+  const colon = name.indexOf(':');
+  if (colon !== -1) {
+    const pluginId = name.slice(0, colon);
+    const subdir = name.slice(colon + 1);
+    if (!pluginId || !subdir) return null;
+    return resolvePluginSkillPath(pluginId, subdir, home);
+  }
+
+  const candidates = [];
+  if (project) candidates.push(path.join(project, '.claude', 'skills', name, 'SKILL.md'));
+  if (home) candidates.push(path.join(home, '.claude', 'skills', name, 'SKILL.md'));
+  for (const candidate of candidates) {
+    try { if (fs.existsSync(candidate)) return candidate; } catch (_err) {}
+  }
+  return null;
+}
+
+function resolvePluginSkillPath(pluginId, subdir, home) {
+  const registry = path.join(home, '.claude', 'plugins', 'installed_plugins.json');
+  let parsed;
+  try {
+    parsed = JSON.parse(fs.readFileSync(registry, 'utf8'));
+  } catch (_err) {
+    return null;
+  }
+  if (!parsed || !parsed.plugins || typeof parsed.plugins !== 'object') return null;
+  let installPath = null;
+  for (const key of Object.keys(parsed.plugins)) {
+    const left = key.split('@', 1)[0];
+    if (left !== pluginId) continue;
+    const entries = parsed.plugins[key];
+    if (!Array.isArray(entries)) continue;
+    for (const entry of entries) {
+      if (entry && typeof entry.installPath === 'string' && entry.installPath.length > 0) {
+        installPath = entry.installPath;
+        break;
+      }
+    }
+    if (installPath) break;
+  }
+  if (!installPath) return null;
+  const skillSubdir = path.join(installPath, 'skills', subdir, 'SKILL.md');
+  try { if (fs.existsSync(skillSubdir)) return skillSubdir; } catch (_err) {}
+  const rootSkill = path.join(installPath, 'SKILL.md');
+  try {
+    if (fs.existsSync(rootSkill) && skillRootNameEquals(rootSkill, subdir)) return rootSkill;
+  } catch (_err) {}
+  return null;
+}
+
+function skillRootNameEquals(skillMdPath, expectedName) {
+  let text;
+  try { text = fs.readFileSync(skillMdPath, 'utf8'); } catch (_err) { return false; }
+  if (!text.startsWith('---\n') && !text.startsWith('---\r\n')) return false;
+  const afterOpen = text.slice(text.indexOf('\n') + 1);
+  const closeIdx = afterOpen.indexOf('\n---');
+  if (closeIdx === -1) return false;
+  const frontmatter = afterOpen.slice(0, closeIdx);
+  let parsed;
+  try { parsed = yaml.load(frontmatter, { schema: yaml.FAILSAFE_SCHEMA }); } catch (_err) { return false; }
+  return parsed && typeof parsed === 'object' && parsed.name === expectedName;
+}
+
 module.exports = {
   loadFromSkillMd,
   evaluate,
   safetyChecks,
   globToRegex,
   canonicalPath,
+  canonicalizePattern,
+  findAttributionSkillInTranscript,
+  findActiveSkill,
+  resolveSkillPath,
 };

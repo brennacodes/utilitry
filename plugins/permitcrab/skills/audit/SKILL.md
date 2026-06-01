@@ -2,7 +2,14 @@
 name: audit
 description: "Review permitcrab permissions: blocks for anti-patterns - overly broad regexes, missing anchors, permissions declared but no body step requires them. Use when the user asks to audit, lint, or validate permissions, review a skill's permissions block, or check a plugin for over-permissioned or unnecessary permission declarations."
 allowed-tools:
-  - "Bash"
+  - "Read"
+  - "Grep"
+permissions:
+  paths:
+    - pattern: "**/SKILL.md"
+      access: read
+    - pattern: "**/permitcrab/references/permission-anti-patterns.md"
+      access: read
 ---
 
 # permitcrab:audit

@@ -2,7 +2,7 @@
 'use strict';
 
 const path = require('path');
-const { readStdin, parseToolCall, emit, logSecurity } = require(path.join(__dirname, 'lib', 'io'));
+const { readStdin, parseToolCall, emit } = require(path.join(__dirname, 'lib', 'io'));
 
 // Each entry mirrors a pattern from the original bash DANGEROUS_PATTERNS array,
 // rewritten from POSIX ERE (notably `[[:space:]]`) to JS regex. Patterns are
@@ -96,12 +96,10 @@ const DANGEROUS_PATTERNS = [
 
   for (const pat of DANGEROUS_PATTERNS) {
     if (pat.test(normalized)) {
-      logSecurity('BLOCKED: ' + command + ' (pattern: ' + pat.source + ')');
       emit('deny', 'Blocked: Potentially dangerous command matching security pattern');
       process.exit(2);
     }
   }
-})().catch((err) => {
-  try { logSecurity('ERROR ' + (process.argv[1] || 'auto-deny-dangerous.js') + ': ' + (err && (err.stack || err.message) || String(err))); } catch (_e) {}
+})().catch(() => {
   process.exit(0);
 });

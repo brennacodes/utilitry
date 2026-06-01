@@ -1,9 +1,5 @@
 'use strict';
 
-const fs = require('fs');
-const path = require('path');
-const os = require('os');
-
 function readStdin() {
   return new Promise((resolve) => {
     if (process.stdin.isTTY) { resolve(''); return; }
@@ -61,15 +57,4 @@ function emit(decision, message) {
   }
 }
 
-function logSecurity(line) {
-  try {
-    const dir = path.join(os.homedir(), '.permitcrab');
-    fs.mkdirSync(dir, { recursive: true });
-    const ts = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
-    fs.appendFileSync(path.join(dir, 'security.log'), '[' + ts + '] ' + line + '\n');
-  } catch (_err) {
-    // best effort; never throw
-  }
-}
-
-module.exports = { readStdin, parseToolCall, emit, logSecurity };
+module.exports = { readStdin, parseToolCall, emit };

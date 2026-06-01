@@ -3,14 +3,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const os = require('os');
 const { spawnSync } = require('child_process');
-
-function libDir() {
-  return path.join(__dirname, '..', '..', '..', 'scripts', 'lib');
-}
-
-const { logSecurity } = require(path.join(libDir(), 'io'));
 
 function main() {
   const args = process.argv.slice(2);
@@ -19,12 +12,9 @@ function main() {
   const testPlan = args[0] ? path.resolve(args[0]) : path.join(skillDir, 'test-plan.json');
   const report = path.join(skillDir, 'last-report.json');
 
-  let resolver = process.env.PERMITCRAB_RESOLVER || path.join(os.homedir(), '.permitcrab', 'resolve-permissions.js');
-  if (!isExecutable(resolver)) {
-    const pluginRoot = path.resolve(skillDir, '..', '..');
-    const candidate = path.join(pluginRoot, 'scripts', 'resolve-permissions.js');
-    if (isExecutable(candidate)) resolver = candidate;
-  }
+  const pluginRoot = path.resolve(skillDir, '..', '..');
+  const defaultResolver = path.join(pluginRoot, 'scripts', 'resolve-permissions.js');
+  const resolver = process.env.PERMITCRAB_RESOLVER || defaultResolver;
 
   if (!isExecutable(resolver)) {
     process.stderr.write('setup-test: resolver not found or not executable: ' + resolver + '\n');
@@ -122,7 +112,6 @@ function isExecutable(p) {
 
 try {
   main();
-} catch (err) {
-  try { logSecurity('ERROR ' + (process.argv[1] || 'run-test-plan.js') + ': ' + (err && (err.stack || err.message) || String(err))); } catch (_e) {}
+} catch (_err) {
   process.exit(0);
 }

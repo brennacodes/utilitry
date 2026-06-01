@@ -22,8 +22,6 @@ Installs permitcrab's runtime scripts to `~/.permitcrab/` so other plugins (and 
 - `lib/` -- shared Node modules (`js-yaml.js`, `permissions.js`, `io.js`)
 - `VERSION` -- version pin used by `permitcrab:doctor`
 
-A `security.log` may also be present once the deny script blocks anything. Leave it alone; it's not managed by install/uninstall.
-
 ## How to run
 
 ```bash
